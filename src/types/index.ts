@@ -41,3 +41,22 @@ export interface ExecutionRecord {
   payloadDigest: string;
   receipt?: X402Receipt;
 }
+
+// Compile-time assertions guarding the public type contracts against accidental drift.
+type AssertExtends<T extends true> = T;
+type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false;
+
+type _PaymentAmountIsBigint = AssertExtends<Equals<X402PaymentRequirement["amount"], bigint>>;
+type _PaymentSchemeIsLiteral = AssertExtends<Equals<X402PaymentRequirement["scheme"], "x402">>;
+type _ReceiptBlockNumberOptional = AssertExtends<Equals<X402Receipt["blockNumber"], number | undefined>>;
+type _ExecutionStatusUnion = AssertExtends<
+  Equals<ExecutionStatus, "PENDING" | "VERIFIED" | "FAILED">
+>;
+type _ExecutionReceiptOptional = AssertExtends<
+  Equals<ExecutionRecord["receipt"], X402Receipt | undefined>
+>;
+type _AgentSettlementThresholdIsBigint = AssertExtends<
+  Equals<AgentConfig["settlementThreshold"], bigint>
+>;
