@@ -3,6 +3,17 @@ import { X402RateLimiter } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * End-to-end smoke tests for the kite-x402-rate-limiter engine.
+ *
+ * The suite exercises three stages in order:
+ * 1. Processing an unverified operation (no receipt) and asserting it is
+ *    recorded as `PENDING` with a generated `op_`-prefixed identifier.
+ * 2. Generating and verifying an x402 payment receipt for a sample payment
+ *    requirement, asserting the payer matches the configured account address.
+ * 3. Re-processing an operation with a valid receipt and asserting it is
+ *    recorded as `VERIFIED`, then checking aggregate engine statistics.
+ */
 function runTests() {
   console.log("Running test suite for kite-x402-rate-limiter...");
 
@@ -18,11 +29,15 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // An operation submitted without a receipt should be accepted but remain
+  // PENDING until payment is verified, and should receive a generated op_ id.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // Build a signed receipt for a sample payment requirement and confirm the
+  // handler can verify it against that same requirement.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -40,6 +55,9 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 3: Verified operation processing
+  // Submitting an operation with a valid receipt should transition it to
+  // VERIFIED, and the engine stats should reflect both recorded operations
+  // with exactly one verified.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
