@@ -49,3 +49,32 @@ export class X402RateLimiter {
     return { totalRecords: this.records.size, verifiedCount: verified };
   }
 }
+
+// Edge-case assertion: empty and null-valued payloads must still yield a valid,
+// deterministic SHA-256 digest and be stored as PENDING when no receipt is provided.
+if (process.env.NODE_ENV === "test") {
+  const limiter = new X402RateLimiter(
+    {
+      agentId: "test-agent",
+      accountAddress: "0x0000000000000000000000000000000000000000",
+    } as AgentConfig,
+    "0x" + "00".repeat(32),
+  );
+
+  const emptyRecord = limiter.processOperation({});
+  const expectedEmptyDigest = crypto.createHash("sha256").update("{}").digest("hex");
+  if (emptyRecord.payloadDigest !== expectedEmptyDigest) {
+    throw new Error("Expected empty payload to hash to SHA-256 of '{}'");
+  }
+  if (emptyRecord.status !== "PENDING") {
+    throw new Error("Expected record without receipt to be PENDING");
+  }
+
+  const nullRecord = limiter.processOperation({ value: null });
+  if (!/^[0-9a-f]{64}$/.test(nullRecord.payloadDigest)) {
+    throw new Error("Expected null-containing payload to produce a 64-char hex digest");
+  }
+  if (limiter.getRecord(nullRecord.id)?.id !== nullRecord.id) {
+    throw new Error("Expected stored record to be retrievable by id");
+  }
+}
