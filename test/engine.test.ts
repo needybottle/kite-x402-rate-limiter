@@ -14,6 +14,22 @@ import { X402PaymentRequirement } from "../src/types";
  * 3. Re-processing an operation with a valid receipt and asserting it is
  *    recorded as `VERIFIED`, then checking aggregate engine statistics.
  */
+function createRequirement(
+  overrides: Partial<X402PaymentRequirement> = {},
+): X402PaymentRequirement {
+  return {
+    scheme: "x402",
+    network: "kite-testnet",
+    chainId: 2368,
+    payee: "0x2222222222222222222222222222222222222222",
+    amount: 500000n,
+    tokenAddress: "0x0000000000000000000000000000000000000000",
+    nonce: "nonce-9988",
+    expiry: Date.now() + 60000,
+    ...overrides,
+  };
+}
+
 function runTests() {
   console.log("Running test suite for kite-x402-rate-limiter...");
 
@@ -39,16 +55,7 @@ function runTests() {
   // Build a signed receipt for a sample payment requirement and confirm the
   // handler can verify it against that same requirement.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
-  const requirement: X402PaymentRequirement = {
-    scheme: "x402",
-    network: "kite-testnet",
-    chainId: 2368,
-    payee: "0x2222222222222222222222222222222222222222",
-    amount: 500000n,
-    tokenAddress: "0x0000000000000000000000000000000000000000",
-    nonce: "nonce-9988",
-    expiry: Date.now() + 60000,
-  };
+  const requirement: X402PaymentRequirement = createRequirement();
 
   const receipt = handler.generateReceipt(requirement);
   assert.strictEqual(receipt.payer, config.accountAddress);
@@ -57,11 +64,10 @@ function runTests() {
   // Test 2b: Expired payment requirements must not verify
   // A receipt generated for a requirement whose expiry is already in the past
   // should be rejected by the handler.
-  const expiredRequirement: X402PaymentRequirement = {
-    ...requirement,
+  const expiredRequirement: X402PaymentRequirement = createRequirement({
     nonce: "nonce-expired-0001",
     expiry: Date.now() - 1000,
-  };
+  });
   const expiredReceipt = handler.generateReceipt(expiredRequirement);
   assert.strictEqual(handler.verifyReceipt(expiredReceipt, expiredRequirement), false);
 
