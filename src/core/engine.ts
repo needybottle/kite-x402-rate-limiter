@@ -21,8 +21,20 @@ export class X402RateLimiter {
   }
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("processOperation requires a non-null object payload");
+    }
+
+    let payloadStr: string;
+    try {
+      payloadStr = JSON.stringify(payload);
+    } catch (err) {
+      throw new TypeError(
+        `processOperation failed to serialize payload: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
     const record: ExecutionRecord = {
@@ -76,5 +88,27 @@ if (process.env.NODE_ENV === "test") {
   }
   if (limiter.getRecord(nullRecord.id)?.id !== nullRecord.id) {
     throw new Error("Expected stored record to be retrievable by id");
+  }
+
+  let rejectedNull = false;
+  try {
+    limiter.processOperation(null as unknown as Record<string, unknown>);
+  } catch (err) {
+    rejectedNull = err instanceof TypeError;
+  }
+  if (!rejectedNull) {
+    throw new Error("Expected null payload to be rejected with a TypeError");
+  }
+
+  const circular: Record<string, unknown> = {};
+  circular.self = circular;
+  let rejectedCircular = false;
+  try {
+    limiter.processOperation(circular);
+  } catch (err) {
+    rejectedCircular = err instanceof TypeError;
+  }
+  if (!rejectedCircular) {
+    throw new Error("Expected circular payload to be rejected with a TypeError");
   }
 }
