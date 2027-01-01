@@ -71,6 +71,14 @@ function runTests() {
   const expiredReceipt = handler.generateReceipt(expiredRequirement);
   assert.strictEqual(handler.verifyReceipt(expiredReceipt, expiredRequirement), false);
 
+  // Test 2c: Mismatched payee must not verify
+  // A receipt bound to one payee should be rejected when checked against a
+  // requirement targeting a different payee, even if the nonce matches.
+  const mismatchedPayeeRequirement: X402PaymentRequirement = createRequirement({
+    payee: "0x3333333333333333333333333333333333333333",
+  });
+  assert.strictEqual(handler.verifyReceipt(receipt, mismatchedPayeeRequirement), false);
+
   // Test 3: Verified operation processing
   // Submitting an operation with a valid receipt should transition it to
   // VERIFIED, and the engine stats should reflect both recorded operations
