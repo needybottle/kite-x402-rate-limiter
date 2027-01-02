@@ -14,6 +14,10 @@ export class X402PaymentHandler {
    * Parse WWW-Authenticate header from HTTP 402 Payment Required response
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
+    if (!headerValue || !headerValue.trim()) {
+      throw new Error("X402 challenge header is empty");
+    }
+
     const parts = headerValue.split(",").map((s) => s.trim());
     const result: Partial<X402PaymentRequirement> = {
       scheme: "x402",
@@ -22,12 +26,14 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
+      if (!part) continue;
       const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      if (!key || val === undefined) continue;
       if (key === "payee") result.payee = val;
-      if (key === "amount") result.amount = BigInt(val);
+      if (key === "amount" && /^\d+$/.test(val)) result.amount = BigInt(val);
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
-      if (key === "expiry") result.expiry = parseInt(val, 10);
+      if (key === "expiry" && /^\d+$/.test(val)) result.expiry = parseInt(val, 10);
     }
 
     return result as X402PaymentRequirement;
